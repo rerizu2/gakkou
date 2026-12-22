@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>管理者登録ページ</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f0;color:#17312a;font:16px/1.7 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:520px;margin:0 auto;padding:24px 16px}
+h1{font-size:1.4rem}h2{font-size:1.15rem;margin:0}
+section{background:#fff;border:1px solid #c5d3cc;border-radius:10px;padding:20px;margin-bottom:16px}
+label{display:block;margin:12px 0}
+input,select,textarea{display:block;width:100%;padding:12px;font:inherit;border:1px solid #c5d3cc;border-radius:6px}
+button{width:100%;padding:13px;font:inherit;border:0;border-radius:6px;background:#1f5c46;color:#fff;cursor:pointer}
+button:disabled{opacity:.5}
+#msg{position:sticky;top:0;padding:4px 0;background:#eef3f0;font-weight:600;min-height:2em;white-space:pre-line}
+</style>
+</head>
+<body>
+<main>
+<h1>管理者登録ページ</h1>
+<p id="msg" role="status"></p>
+
+<section>
+  <label>管理者キー(すべての登録で必要)<input id="key" type="password" autocomplete="off"></label>
+</section>
+
+<section>
+  <h2>学校の登録・変更</h2>
+  <form data-action="adminSchool">
+    <label>学校番号<input name="school" required></label>
+    <label>学校名<input name="name" required></label>
+    <label>教員登録コード(8文字以上。変更しないときは空欄)<input name="regCode" type="password" autocomplete="new-password"></label>
+    <label>状態<select name="state"><option>有効</option><option>無効</option></select></label>
+    <button>学校を保存する</button>
+  </form>
+</section>
+
+<section>
+  <h2>生徒の登録・変更</h2>
+  <form data-action="adminStudents">
+    <label>学校番号<input name="school" required></label>
+    <label>生徒(1行に1人、最大40人)<br>「アカウントID」または「アカウントID,パスワード」
+      <textarea name="list" rows="6" required placeholder="s001,pass1234&#10;s002"></textarea></label>
+    <label>状態<select name="state"><option>有効</option><option>無効</option></select></label>
+    <button>生徒を保存する</button>
+  </form>
+</section>
+</main>
+
+<script>
+// ★index.htmlと同じGASのURL(末尾が /exec)に書き換えてください
+const GAS_URL = 'https://script.google.com/macros/s/ここにデプロイID/exec';
+const msg = document.querySelector('#msg');
+
+document.querySelectorAll('form').forEach(form => form.onsubmit = async e => {
+  e.preventDefault();
+  const adminKey = document.querySelector('#key').value;
+  if (!adminKey) { msg.textContent = '管理者キーを入力してください。'; return; }
+  const btn = form.querySelector('button');
+  btn.disabled = true;
+  msg.textContent = '保存しています';
+  try {
+    const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({
+      action: form.dataset.action, adminKey, ...Object.fromEntries(new FormData(form)) }) });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error);
+    msg.textContent = json.message;
+    form.reset();
+  } catch (err) {
+    msg.textContent = err instanceof TypeError || err instanceof SyntaxError
+      ? 'サーバーに接続できません。GASのURLと公開設定を確認してください。' : err.message;
+  } finally { btn.disabled = false; }
+});
+</script>
+</body>
+</html>
