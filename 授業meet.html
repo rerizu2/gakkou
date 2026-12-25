@@ -155,7 +155,7 @@ h2{font-size:1.15rem;margin:0}
 
 <script>
 // ★GASのWebアプリURL(末尾が /exec)に書き換えてください
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbypm5YuH8G07ys2EZ7wxgSg8gRDoz4W755nQ19J_254HFDRfx6iddbp5rqCIU8bLsLN/exec';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbwVct3DlcF-1swCMqdmKqAsfSeviT1pWTKDpYUGNcwNnwIO6Ofot-DaUvky_go7tSRWaQ/exec';
 
 const $ = s => document.querySelector(s);
 let session = JSON.parse(sessionStorage.getItem('session') || 'null');
@@ -347,8 +347,47 @@ if (session) {
 }
 </script>
 <script>
-// ★通信サーバーのURLに書き換えてください(公開時は wss://)
-const WS_URL = 'ws://localhost:8080';
+// GASを数秒ごとに呼び出して、端末どうしの接続を仲介する
+class GasSocket {
+  constructor() {
+    this.readyState = 1;
+    this.queue = [];
+    this.cid = Date.now() + '-' + Math.random();
+    this.token = session.token;
+    this.first = true;
+    setTimeout(() => this.loop());
+  }
+  send(text) {
+    const m = JSON.parse(text);
+    if (m.type !== 'join') this.queue.push(m);
+  }
+  async loop() {
+    while (this.readyState === 1) {
+      const out = this.queue.splice(0, 100);
+      try {
+        const r = await api('sync', { cid: this.cid, first: this.first, out });
+        if (this.readyState !== 1) return;
+        this.first = false;
+        if (r.close) {
+          if (r.reason) this.onmessage({ data: JSON.stringify({ type: 'error', text: r.reason }) });
+          this.readyState = 3;
+          return this.onclose({ code: r.close });
+        }
+        r.messages.forEach(m => this.onmessage({ data: JSON.stringify(m) }));
+      } catch (e) {
+        if (this.readyState !== 1) return;
+        this.queue.unshift(...out); // 送れなかった分は次に送り直す
+        $('#liveState').textContent = '再接続しています: ' + e.message;
+      }
+      await new Promise(r => setTimeout(r, this.queue.length ? 500 : 2000));
+    }
+  }
+  close() {
+    if (this.readyState !== 1) return;
+    this.readyState = 3;
+    navigator.sendBeacon(GAS_URL, JSON.stringify({ action: 'sync', token: this.token, cid: this.cid, bye: true }));
+  }
+}
 
 let ws, ice, micTrack, screenTrack, teacherPc, teacherHere = false, privateId = null, locked = false, erasing = false;
 const peers = new Map(); // 教員側: 生徒ID → 接続と表示
@@ -372,13 +411,15 @@ function startLive() {
 }
 
 function connect() {
-  const sock = ws = new WebSocket(WS_URL);
+  const sock = ws = new GasSocket();
   sock.onopen = () => send({ type: 'join', token: session.token });
   sock.onmessage = e => handle(JSON.parse(e.data)).catch(err => message(err.message));
   sock.onclose = e => {
     if (ws !== sock) return;
     closePeers();
     if (e.code === 4001) { run('leave'); return; }
+    if (e.code === 4000) { $('#liveState').textContent = '同じアカウントIDが別の端末で参加したため、この端末の接続を終了しました。'; return; }
+    if (e.code === 4002) return; // 理由はメッセージ欄に表示済み
     $('#liveState').textContent = '接続が切れました。再接続しています';
     setTimeout(() => { if (ws === sock) connect(); }, 3000);
   };
@@ -476,7 +517,9 @@ function talk(id) {
 }
 
 async function handle(m) {
-  if (m.type === 'joined') {
+  if (m.type === 'error') {
+    $('#liveState').textContent = '参加できません: ' + m.text;
+  } else if (m.type === 'joined') {
     ice = m.ice; teacherHere = m.teacher; setLock(m.locked);
     ctx.clearRect(0, 0, 800, 450); m.history.forEach(draw);
     $('#liveState').textContent = '接続しました';
