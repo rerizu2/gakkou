@@ -540,12 +540,12 @@ function tile(id) {
 }
 
 // 生徒の画面を教員のパソコン経由で全員に配信する
-function sharedTrack(to) {
-  if (!sharedId || to === sharedId) return screenTrack;
+function sharedTrack() {
+  if (!sharedId) return screenTrack; // 共有中は本人を含む全生徒に送る
   return peers.get(sharedId)?.video.srcObject?.getVideoTracks()[0] || null;
 }
 function refreshShared() {
-  peers.forEach((p, id) => p.pc?.getTransceivers()[2]?.sender.replaceTrack(sharedTrack(id)));
+  peers.forEach((p, id) => p.pc?.getTransceivers()[2]?.sender.replaceTrack(sharedTrack()));
 }
 function shareToAll(id) {
   sharedId = id;
@@ -611,7 +611,7 @@ async function signal(m) {
     const [audio, , out] = pc.getTransceivers();
     audio.direction = 'sendrecv'; out.direction = 'sendonly';
     await audio.sender.replaceTrack(!privateId || privateId === m.from ? micTrack : null);
-    await out.sender.replaceTrack(sharedTrack(m.from));
+    await out.sender.replaceTrack(sharedTrack());
     p.video.muted = !!privateId && privateId !== m.from;
     await pc.setLocalDescription();
     send({ type: 'signal', to: m.from, sdp: pc.localDescription });
