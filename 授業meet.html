@@ -30,6 +30,7 @@ canvas{width:100%;background:#fff;border:1px solid var(--line);touch-action:none
 #log{max-height:180px;overflow:auto;overflow-wrap:anywhere}
 h2{font-size:1.15rem;margin:0}
 #msg{position:sticky;top:0;background:var(--bg);white-space:pre-line;z-index:1}
+#grid:empty::after{content:"生徒の参加を待っています"}
 </style>
 </head>
 <body>
@@ -128,10 +129,10 @@ h2{font-size:1.15rem;margin:0}
       <button id="shareBtn">画面を共有する</button>
     </div>
     <div id="live" hidden>
+      <div id="grid"></div>
       <video id="mainVideo" autoplay playsinline muted></video>
       <button id="micBtn">マイクをONにする</button>
       <button id="tShareBtn" class="sub">自分の画面を配信する</button>
-      <div id="grid"></div>
       <h2>ホワイトボード</h2>
       <canvas id="board" width="800" height="450"></canvas>
       <div class="tools">
@@ -365,6 +366,7 @@ function startLive() {
   const t = isTeacher();
   $('#gate').hidden = t || !!screenTrack;
   $('#live').hidden = !t && !screenTrack;
+  $('#mainVideo').hidden = t;
   ['#tShareBtn','#clearBtn','#lockBtn','#grid'].forEach(x => $(x).hidden = !t);
   connect();
 }
@@ -451,7 +453,8 @@ function tile(id) {
     return b;
   };
   box.append(label, state, video,
-    button('メインに固定', () => { $('#mainVideo').srcObject = video.srcObject; }),
+    button('拡大表示', () => video.requestFullscreen ? video.requestFullscreen() : video.webkitEnterFullscreen?.()),
+    button('メインに固定', () => { $('#mainVideo').hidden = false; $('#mainVideo').srcObject = video.srcObject; }),
     button('個別通話の開始/終了', () => talk(privateId === id ? null : id)),
     button('退出させる', () => confirm(id + ' を退出させますか?') && send({ type: 'kick', to: id })));
   $('#grid').append(box);
@@ -504,7 +507,7 @@ async function signal(m) {
     p.pc?.close();
     const pc = p.pc = newPc(m.from);
     const stream = new MediaStream();
-    pc.ontrack = e => { stream.addTrack(e.track); p.video.srcObject = stream; };
+    pc.ontrack = e => { stream.addTrack(e.track); p.video.srcObject = stream; p.video.play().catch(() => { p.video.muted = true; p.video.play(); }); };
     await pc.setRemoteDescription(m.sdp);
     const [audio, , out] = pc.getTransceivers();
     audio.direction = 'sendrecv'; out.direction = 'sendonly';
@@ -545,6 +548,7 @@ $('#tShareBtn').onclick = async () => {
     const set = t => peers.forEach(p => p.pc?.getTransceivers()[2].sender.replaceTrack(t));
     screenTrack.onended = () => { screenTrack = null; set(null); };
     set(screenTrack);
+    $('#mainVideo').hidden = false;
     $('#mainVideo').srcObject = new MediaStream([screenTrack]);
   } catch (e) { message(e.message); }
 };
