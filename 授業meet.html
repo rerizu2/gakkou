@@ -183,7 +183,7 @@ footer{text-align:center;color:var(--sub);font-size:.75rem;padding:16px}
 
 <script>
 // ★GASのWebアプリURL(末尾が /exec)に書き換えてください
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbwVct3DlcF-1swCMqdmKqAsfSeviT1pWTKDpYUGNcwNnwIO6Ofot-DaUvky_go7tSRWaQ/exec';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxMNfiRKN1wuJ947rALz5zIA7pf2XLZoz4O3QW-1WJ5OXteajLnRvcqR1mwBsZ7v7DhPA/exec';
 
 const $ = s => document.querySelector(s);
 let session = JSON.parse(sessionStorage.getItem('session') || 'null');
@@ -492,7 +492,12 @@ async function offer() {
   pc.ontrack = e => {
     stream.addTrack(e.track);
     const v = $('#mainVideo');
-    v.muted = false; v.srcObject = stream; v.play().catch(() => {});
+    v.muted = false; v.srcObject = stream;
+    v.play().catch(() => {
+      v.muted = true; v.play();
+      message('画面をクリックすると音声が出ます。', true);
+      v.onclick = () => { v.muted = false; message(); v.play(); };
+    });
   };
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === 'failed') offer();
