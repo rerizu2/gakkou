@@ -5,35 +5,58 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>オンライン授業</title>
 <style>
-:root{--bg:#eef3f0;--card:#fff;--ink:#17312a;--board:#1f5c46;--accent:#1f5c46;--err:#b3261e;--line:#c5d3cc}
+:root{--bg:#f3f5f9;--card:#fff;--ink:#1b2436;--sub:#5b667a;--navy:#14315c;--accent:#1d5fc4;--err:#b3261e;--ok:#17714a;--line:#dde3ec;color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
-main{max-width:480px;margin:0 auto;padding:24px 16px}
-main.wide{max-width:900px}
-section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:16px}
-h1{font-size:1.35rem;margin:0 0 12px}
-label{display:block;margin:12px 0}
-input,select,textarea{font:inherit;display:block;width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:6px}
-button{width:100%;padding:13px;margin-top:8px;font-size:16px;border:0;border-radius:6px;background:var(--accent);color:#fff;cursor:pointer}
-button.sub{background:#5d6f68}button.danger{background:var(--err)}button:disabled{opacity:.5}
-.board{background:var(--board);color:#fff;border:8px solid #8a6a45;text-align:center}
-.code{font-size:clamp(1.8rem,8vw,3.5rem);font-weight:700;overflow-wrap:anywhere}
-.role{display:inline-block;padding:2px 12px;border-radius:99px;background:#dcebe4;font-size:.9rem}
-#msg{min-height:1.7em;color:var(--err);font-weight:600}
-#msg.ok{color:var(--accent)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP",system-ui,"Hiragino Sans",sans-serif}
+header{background:var(--navy);color:#fff;border-bottom:4px solid #e0a526}
+header div{max-width:1200px;margin:0 auto;padding:14px 20px;font-weight:700;font-size:1.15rem;letter-spacing:.06em}
+header small{display:block;font-weight:400;font-size:.75rem;opacity:.8}
+main{max-width:480px;margin:0 auto;padding:32px 16px 48px}
+main.wide{max-width:1200px;padding-top:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px;margin-bottom:16px;box-shadow:0 6px 24px rgba(20,49,92,.07)}
+h1{font-size:1.35rem;margin:0 0 16px;color:var(--navy);line-height:1.5}
+h2{font-size:1rem;margin:12px 0 0;color:var(--navy);border-left:4px solid var(--accent);padding-left:10px}
+label{display:block;margin:14px 0;font-size:.9rem;font-weight:700;color:var(--sub)}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:12px 14px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid #c3ccda;border-radius:8px}
+button{width:100%;padding:12px 18px;margin-top:10px;font:inherit;font-weight:700;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+button:hover{filter:brightness(1.08)}button:disabled{opacity:.5;cursor:wait}
+button.sub{background:#fff;color:var(--accent);border-color:#b7c8e6}
+button.danger{background:var(--err);border-color:var(--err)}
+:focus-visible{outline:3px solid #e0a526;outline-offset:2px}
+#adminBtn{border:0;font-weight:400;font-size:.85rem;color:var(--sub);text-decoration:underline}
+.role{display:inline-block;padding:2px 14px;margin-bottom:10px;border-radius:99px;background:#e6eefb;color:var(--navy);font-size:.8rem;font-weight:700}
+#msg{position:sticky;top:8px;z-index:2;margin:0 0 12px;padding:10px 14px;border-radius:8px;background:#fdecea;color:var(--err);font-weight:700;white-space:pre-line}
+#msg.ok{background:#e5f4ec;color:var(--ok)}#msg:empty{display:none}
+#waiting{text-align:center}
+#waiting h1::before{content:"";display:block;width:44px;height:44px;margin:0 auto 16px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#waiting h1::before{animation:none}}
+.board{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:14px 24px;background:var(--navy);color:#fff;border:0}
+.code{font-size:1.6rem;font-weight:700;letter-spacing:.08em;overflow-wrap:anywhere}
+#liveArea{padding:16px}#liveState{margin:0 0 8px;font-size:.85rem;color:var(--sub)}
+#gate{text-align:center;padding:40px 16px}
+#live{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.side{display:flex;flex-direction:column;gap:8px}
+.stage{display:flex;flex-direction:column;gap:10px;min-width:0}
+video{width:100%;aspect-ratio:16/9;background:#0d1420;border-radius:10px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+#grid:empty::after{content:"生徒の参加を待っています";grid-column:1/-1;padding:28px;text-align:center;color:var(--sub);border:2px dashed var(--line);border-radius:10px}
+#grid>div{border:1px solid var(--line);border-top:4px solid var(--ok);border-radius:10px;padding:10px;font-size:.85rem}
+#grid>div.stopped{border-top-color:var(--err);background:#fff7f6}
+#grid button{padding:6px;margin-top:6px;font-size:.8rem}
+canvas{width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;touch-action:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tools>*{width:auto;flex:1;margin:0}
+.tools input[type=color]{flex:0 0 52px;height:44px;padding:4px}
+#log{height:300px;overflow:auto;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;padding:10px;font-size:.9rem}
+#chatForm button{margin-top:8px}
+footer{text-align:center;color:var(--sub);font-size:.75rem;padding:16px}
+@media(max-width:800px){#live{grid-template-columns:1fr}section{padding:20px}}
 [hidden]{display:none!important}
-video{width:100%;background:#000;border-radius:6px}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
-#grid>div{border:1px solid var(--line);border-radius:6px;padding:6px}
-canvas{width:100%;background:#fff;border:1px solid var(--line);touch-action:none}
-.tools{display:flex;flex-wrap:wrap;gap:8px}.tools>*{width:auto;flex:1}
-#log{max-height:180px;overflow:auto;overflow-wrap:anywhere}
-h2{font-size:1.15rem;margin:0}
-#msg{position:sticky;top:0;background:var(--bg);white-space:pre-line;z-index:1}
-#grid:empty::after{content:"生徒の参加を待っています"}
 </style>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body>
+<header><div>オンライン授業システム<small>学校向け 画面共有・授業支援</small></div></header>
 <main>
 <p id="msg" role="alert"></p>
 
@@ -129,11 +152,10 @@ h2{font-size:1.15rem;margin:0}
       <button id="shareBtn">画面を共有する</button>
     </div>
     <div id="live" hidden>
+      <div class="stage">
       <div id="grid"></div>
       <video id="mainVideo" autoplay playsinline muted></video>
-      <button id="micBtn">マイクをONにする</button>
-      <button id="tShareBtn" class="sub">自分の画面を配信する</button>
-      <h2>ホワイトボード</h2>
+            <h2>ホワイトボード</h2>
       <canvas id="board" width="800" height="450"></canvas>
       <div class="tools">
         <input type="color" id="color" value="#111111" aria-label="色">
@@ -143,15 +165,21 @@ h2{font-size:1.15rem;margin:0}
         <button id="clearBtn" class="sub">全消去</button>
         <button id="lockBtn" class="sub">生徒の描画を禁止</button>
       </div>
+      </div>
+      <div class="side">
+      <button id="micBtn">マイクをONにする</button>
+      <button id="tShareBtn" class="sub">自分の画面を配信する</button>
       <h2>チャット</h2>
       <div id="log"></div>
       <form id="chatForm"><input id="chatText" maxlength="200" required aria-label="メッセージ"><button>送信</button></form>
+      </div>
     </div>
   </section>
   <button class="danger" id="endBtn">授業を終了する</button>
   <button class="sub" id="leaveBtn">退出する</button>
 </div>
 </main>
+<footer>画面の共有は授業中のみ行われます。共有する画面に個人情報が映らないようご注意ください。</footer>
 
 <script>
 // ★GASのWebアプリURL(末尾が /exec)に書き換えてください
@@ -531,7 +559,9 @@ async function handle(m) {
     if (m.on) tile(m.id);
     else { const p = peers.get(m.id); p?.pc?.close(); p?.box.remove(); peers.delete(m.id); if (privateId === m.id) talk(null); }
   } else if (m.type === 'share') {
-    tile(m.from).state.textContent = m.kind;
+    const t = tile(m.from);
+    t.state.textContent = m.kind;
+    t.box.classList.toggle('stopped', m.kind.includes('停止'));
   } else if (m.type === 'signal') {
     await signal(m);
   } else if (m.type === 'chat') {
