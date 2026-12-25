@@ -418,6 +418,7 @@ class GasSocket {
 }
 
 let ws, ice, micTrack, screenTrack, teacherPc, teacherHere = false, privateId = null, locked = false, erasing = false;
+let sharedId = null; // 全員に共有中の生徒ID
 const peers = new Map(); // 教員側: 生徒ID → 接続と表示
 const isTeacher = () => session?.role === 'teacher';
 const send = o => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
@@ -456,6 +457,7 @@ function connect() {
 function closePeers() {
   peers.forEach(p => p.pc?.close());
   peers.clear();
+  sharedId = null;
   $('#grid').textContent = '';
   teacherPc?.close();
   teacherPc = null;
@@ -524,12 +526,35 @@ function tile(id) {
   box.append(label, state, video,
     button('拡大表示', () => video.requestFullscreen ? video.requestFullscreen() : video.webkitEnterFullscreen?.()),
     button('メインに固定', () => { $('#mainVideo').hidden = false; $('#mainVideo').srcObject = video.srcObject; }),
+    button('全員に共有/停止', () => {
+      if (sharedId === id) return shareToAll(null);
+      if (!video.srcObject?.getVideoTracks().length) return message('この生徒の画面はまだ届いていません。');
+      if (confirm(id + ' の画面を全生徒に見せますか?')) shareToAll(id);
+    }),
     button('個別通話の開始/終了', () => talk(privateId === id ? null : id)),
     button('退出させる', () => confirm(id + ' を退出させますか?') && send({ type: 'kick', to: id })));
   $('#grid').append(box);
   const p = { box, state, video, pc: null };
   peers.set(id, p);
   return p;
+}
+
+// 生徒の画面を教員のパソコン経由で全員に配信する
+function sharedTrack(to) {
+  if (!sharedId || to === sharedId) return screenTrack;
+  return peers.get(sharedId)?.video.srcObject?.getVideoTracks()[0] || null;
+}
+function refreshShared() {
+  peers.forEach((p, id) => p.pc?.getTransceivers()[2]?.sender.replaceTrack(sharedTrack(id)));
+}
+function shareToAll(id) {
+  sharedId = id;
+  refreshShared();
+  if (id) {
+    $('#mainVideo').hidden = false;
+    $('#mainVideo').srcObject = peers.get(id).video.srcObject;
+  }
+  send({ type: 'chat', text: id ? id + ' の画面を全員に表示しています。' : '生徒の画面の共有を終了しました。' });
 }
 
 // 個別通話: 教員の声は相手だけに送り、他の生徒の声は消す
@@ -557,11 +582,12 @@ async function handle(m) {
     if (m.on) offer(); else { teacherPc?.close(); teacherPc = null; }
   } else if (m.type === 'peer') {
     if (m.on) tile(m.id);
-    else { const p = peers.get(m.id); p?.pc?.close(); p?.box.remove(); peers.delete(m.id); if (privateId === m.id) talk(null); }
+    else { if (sharedId === m.id) shareToAll(null); const p = peers.get(m.id); p?.pc?.close(); p?.box.remove(); peers.delete(m.id); if (privateId === m.id) talk(null); }
   } else if (m.type === 'share') {
     const t = tile(m.from);
     t.state.textContent = m.kind;
     t.box.classList.toggle('stopped', m.kind.includes('停止'));
+    if (sharedId === m.from && m.kind.includes('停止')) shareToAll(null);
   } else if (m.type === 'signal') {
     await signal(m);
   } else if (m.type === 'chat') {
@@ -580,12 +606,12 @@ async function signal(m) {
     p.pc?.close();
     const pc = p.pc = newPc(m.from);
     const stream = new MediaStream();
-    pc.ontrack = e => { stream.addTrack(e.track); p.video.srcObject = stream; p.video.play().catch(() => { p.video.muted = true; p.video.play(); }); };
+    pc.ontrack = e => { stream.addTrack(e.track); p.video.srcObject = stream; if (sharedId === m.from) refreshShared(); p.video.play().catch(() => { p.video.muted = true; p.video.play(); }); };
     await pc.setRemoteDescription(m.sdp);
     const [audio, , out] = pc.getTransceivers();
     audio.direction = 'sendrecv'; out.direction = 'sendonly';
     await audio.sender.replaceTrack(!privateId || privateId === m.from ? micTrack : null);
-    await out.sender.replaceTrack(screenTrack);
+    await out.sender.replaceTrack(sharedTrack(m.from));
     p.video.muted = !!privateId && privateId !== m.from;
     await pc.setLocalDescription();
     send({ type: 'signal', to: m.from, sdp: pc.localDescription });
@@ -618,9 +644,9 @@ $('#shareBtn').onclick = async () => {
 $('#tShareBtn').onclick = async () => {
   try {
     screenTrack = await getScreen();
-    const set = t => peers.forEach(p => p.pc?.getTransceivers()[2].sender.replaceTrack(t));
-    screenTrack.onended = () => { screenTrack = null; set(null); };
-    set(screenTrack);
+    sharedId = null; // 教員の画面配信を優先する
+    screenTrack.onended = () => { screenTrack = null; refreshShared(); };
+    refreshShared();
     $('#mainVideo').hidden = false;
     $('#mainVideo').srcObject = new MediaStream([screenTrack]);
   } catch (e) { message(e.message); }
