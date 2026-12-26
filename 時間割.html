@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>時間割の確認</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f9;color:#1b2436;font:16px/1.7 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{background:#14315c;color:#fff;border-bottom:4px solid #e0a526;padding:14px 20px;font-weight:700;font-size:1.15rem}
+main{max-width:460px;margin:0 auto;padding:28px 16px}main.wide{max-width:900px}
+section{background:#fff;border:1px solid #dde3ec;border-radius:14px;padding:24px;margin-bottom:14px}
+h1,h2{margin:0 0 10px;color:#14315c;font-size:1.25rem}h2{font-size:1.05rem}
+label{display:block;margin:12px 0;font-size:.9rem;font-weight:700}
+input,select{display:block;width:100%;padding:12px;font-size:16px;border:1px solid #c3ccda;border-radius:8px}
+button{width:100%;padding:11px;margin-top:8px;font:inherit;font-weight:700;border:0;border-radius:8px;background:#1d5fc4;color:#fff;cursor:pointer}
+button:disabled{opacity:.5}td button{width:auto;margin:0 4px 0 0;padding:4px 12px;font-size:.85rem}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9rem;white-space:nowrap}
+th,td{padding:8px;border-bottom:1px solid #dde3ec;text-align:left}
+.done{color:#17714a;font-weight:700}.todo{color:#b3261e;font-weight:700}
+#msg{padding:10px 14px;border-radius:8px;background:#fdecea;color:#b3261e;font-weight:700}
+#msg.ok{background:#e5f4ec;color:#17714a}#msg:empty{display:none}
+[hidden]{display:none!important}
+td input{min-width:110px;padding:8px}.today{background:#fff4d6}
+</style>
+</head>
+<body>
+<header>時間割の確認</header>
+<main>
+<p id="msg" role="alert"></p>
+<section id="login">
+  <h1>ログイン</h1>
+  <form id="loginForm">
+    <label>学校番号<input name="school" required></label>
+    <label>アカウントID<input name="account" required autocomplete="username"></label>
+    <label>パスワード(教員のみ)<input name="password" type="password" autocomplete="current-password"></label>
+    <button>ログインする</button>
+  </form>
+</section>
+<div id="home" hidden>
+  <section id="teacherBox">
+    <form id="classForm">
+      <label>クラス(生徒IDの最初の4桁)<input name="className" minlength="4" maxlength="4" required></label>
+      <button>時間割を表示</button>
+    </form>
+  </section>
+  <section id="tableBox" hidden><h2 id="title"></h2><div class="scroll"><table id="table"></table></div>
+    <button id="save">保存する</button></section>
+  <button id="logout">ログアウト</button>
+</div>
+</main>
+
+<script>
+// ★GASのウェブアプリURL(末尾が /exec)に書き換えてください
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbybtnn00s_oboT9RGOc0mZ8MVnQlFPyJMn-yDupY-tNvATU6B7fF2rVuJxriQv1T0M8Lg/exec';
+const $ = s => document.querySelector(s);
+let token = '', role = '', className = '';
+
+function message(text = '', ok = false) { $('#msg').textContent = text; $('#msg').className = ok ? 'ok' : ''; }
+function show(id) {
+  ['login', 'home'].forEach(x => $('#' + x).hidden = x !== id);
+  $('main').className = id === 'home' ? 'wide' : '';
+}
+async function api(action, body = {}) {
+  let json;
+  try {
+    const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action, token, ...body }) });
+    json = await res.json();
+  } catch { throw new Error('サーバーに接続できません。GAS_URLと公開設定を確認してください。'); }
+  if (!json.ok) {
+    if (json.error.includes('ログインし直して')) show('login');
+    throw new Error(json.error);
+  }
+  return json;
+}
+// 二重送信を防いで実行する
+async function run(button, fn) {
+  button.disabled = true;
+  message();
+  try { await fn(); } catch (e) { message(e.message); } finally { button.disabled = false; }
+}
+function onSubmit(id, fn) {
+  $(id).onsubmit = e => {
+    e.preventDefault();
+    run(e.target.querySelector('button'), () => fn(Object.fromEntries(new FormData(e.target)), e.target));
+  };
+}
+
+onSubmit('#loginForm', async (d, form) => {
+  const r = await api('ttLogin', d);
+  token = r.token; role = r.role;
+  form.reset();
+  $('#teacherBox').hidden = role !== 'teacher';
+  $('#tableBox').hidden = true;
+  show('home');
+  if (role === 'student') await load(r.className);
+});
+onSubmit('#classForm', d => load(d.className.trim()));
+
+async function load(name) {
+  $('#tableBox').hidden = true;
+  const r = await api('ttGet', { className: name });
+  className = r.className;
+  $('#title').textContent = className + ' の時間割';
+  const table = $('#table');
+  table.textContent = '';
+  const today = new Date().getDay() - 1; // 月曜が0
+  const cell = (tr, tag, text, day) => {
+    const c = document.createElement(tag);
+    c.textContent = text;
+    if (day === today) c.className = 'today';
+    tr.append(c);
+    return c;
+  };
+  const head = table.insertRow();
+  cell(head, 'th', '時限');
+  ['月', '火', '水', '木', '金'].forEach((d, n) => cell(head, 'th', d, n));
+  for (let p = 0; p < 6; p++) {
+    const tr = table.insertRow();
+    cell(tr, 'th', (p + 1) + '限');
+    for (let n = 0; n < 5; n++) {
+      if (role !== 'teacher') { cell(tr, 'td', r.table[n][p] || '-', n); continue; }
+      const input = document.createElement('input');
+      input.value = r.table[n][p];
+      input.maxLength = 30;
+      input.dataset.day = n;
+      input.setAttribute('aria-label', '月火水木金'[n] + '曜' + (p + 1) + '限');
+      cell(tr, 'td', '', n).append(input);
+    }
+  }
+  $('#save').hidden = role !== 'teacher';
+  $('#tableBox').hidden = false;
+}
+
+$('#save').onclick = e => run(e.target, async () => {
+  const table = [0, 1, 2, 3, 4].map(n =>
+    [...document.querySelectorAll('input[data-day="' + n + '"]')].map(i => i.value));
+  await api('ttSave', { className, table });
+  message(className + ' の時間割を保存しました。', true);
+});
+$('#logout').onclick = e => run(e.target, async () => {
+  await api('ttLogout');
+  token = ''; $('#table').textContent = ''; $('#classForm').reset();
+  show('login');
+});
+</script>
+</body>
+</html>
