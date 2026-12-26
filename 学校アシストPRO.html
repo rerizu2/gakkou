@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>オンライン授業</title>
+<style>
+:root{--bg:#f3f5f9;--card:#fff;--ink:#1b2436;--sub:#5b667a;--navy:#14315c;--accent:#1d5fc4;--err:#b3261e;--ok:#17714a;--line:#dde3ec;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP",system-ui,"Hiragino Sans",sans-serif}
+header{background:var(--navy);color:#fff;border-bottom:4px solid #e0a526}
+header div{max-width:1200px;margin:0 auto;padding:14px 20px;font-weight:700;font-size:1.15rem;letter-spacing:.06em}
+header small{display:block;font-weight:400;font-size:.75rem;opacity:.8}
+main{max-width:480px;margin:0 auto;padding:32px 16px 48px}
+main.wide{max-width:1200px;padding-top:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px;margin-bottom:16px;box-shadow:0 6px 24px rgba(20,49,92,.07)}
+h1{font-size:1.35rem;margin:0 0 16px;color:var(--navy);line-height:1.5}
+h2{font-size:1rem;margin:12px 0 0;color:var(--navy);border-left:4px solid var(--accent);padding-left:10px}
+label{display:block;margin:14px 0;font-size:.9rem;font-weight:700;color:var(--sub)}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:12px 14px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid #c3ccda;border-radius:8px}
+button{width:100%;padding:12px 18px;margin-top:10px;font:inherit;font-weight:700;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+button:hover{filter:brightness(1.08)}button:disabled{opacity:.5;cursor:wait}
+button.sub{background:#fff;color:var(--accent);border-color:#b7c8e6}
+button.danger{background:var(--err);border-color:var(--err)}
+:focus-visible{outline:3px solid #e0a526;outline-offset:2px}
+#adminBtn{border:0;font-weight:400;font-size:.85rem;color:var(--sub);text-decoration:underline}
+.role{display:inline-block;padding:2px 14px;margin-bottom:10px;border-radius:99px;background:#e6eefb;color:var(--navy);font-size:.8rem;font-weight:700}
+#msg{position:sticky;top:8px;z-index:2;margin:0 0 12px;padding:10px 14px;border-radius:8px;background:#fdecea;color:var(--err);font-weight:700;white-space:pre-line}
+#msg.ok{background:#e5f4ec;color:var(--ok)}#msg:empty{display:none}
+#waiting{text-align:center}
+#waiting h1::before{content:"";display:block;width:44px;height:44px;margin:0 auto 16px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#waiting h1::before{animation:none}}
+.board{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:14px 24px;background:var(--navy);color:#fff;border:0}
+.code{font-size:1.6rem;font-weight:700;letter-spacing:.08em;overflow-wrap:anywhere}
+#liveArea{padding:16px}#liveState{margin:0 0 8px;font-size:.85rem;color:var(--sub)}
+#gate{text-align:center;padding:40px 16px}
+#live{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.side{display:flex;flex-direction:column;gap:8px}
+.stage{display:flex;flex-direction:column;gap:10px;min-width:0}
+video{width:100%;aspect-ratio:16/9;background:#0d1420;border-radius:10px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+#grid:empty::after{content:"生徒の参加を待っています";grid-column:1/-1;padding:28px;text-align:center;color:var(--sub);border:2px dashed var(--line);border-radius:10px}
+#grid>div{border:1px solid var(--line);border-top:4px solid var(--ok);border-radius:10px;padding:10px;font-size:.85rem}
+#grid>div.stopped{border-top-color:var(--err);background:#fff7f6}
+#grid button{padding:6px;margin-top:6px;font-size:.8rem}
+canvas{width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;touch-action:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tools>*{width:auto;flex:1;margin:0}
+.tools input[type=color]{flex:0 0 52px;height:44px;padding:4px}
+#log{height:300px;overflow:auto;overflow-wrap:anywhere;background:var(--bg);border-radius:10px;padding:10px;font-size:.9rem}
+#chatForm button{margin-top:8px}
+footer{text-align:center;color:var(--sub);font-size:.75rem;padding:16px}
+@media(max-width:800px){#live{grid-template-columns:1fr}section{padding:20px}}
+[hidden]{display:none!important}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 16px 0}
+nav a{padding:8px 18px;border:1px solid #b7c8e6;border-radius:8px;background:#fff;color:#1d5fc4;font-weight:700;font-size:.9rem;text-decoration:none}
+nav a[aria-current]{background:#1d5fc4;border-color:#1d5fc4;color:#fff}
+nav button{width:auto;margin:0;padding:8px 18px;background:#fff;color:var(--accent);border-color:#b7c8e6}
+nav button[aria-current]{background:var(--accent);color:#fff}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9rem;white-space:nowrap}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left}td input{min-width:110px;margin:0}
+td button{width:auto;margin:0 4px 0 0;padding:4px 12px;font-size:.85rem}
+.today{background:#fff4d6}.done{color:var(--ok);font-weight:700}.todo{color:var(--err);font-weight:700}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<header><div>オンライン授業システム<small>学校向け 画面共有・授業支援</small></div></header>
+<nav id="tabs" aria-label="機能の切り替え" hidden>
+  <button data-tab="class">授業</button>
+  <button data-tab="timetable">時間割</button>
+  <button data-tab="submission">提出物</button>
+  <button data-tab="search" id="searchTab">参加状況</button>
+  <button id="logoutBtn">ログアウト</button>
+</nav>
+
+<main>
+<p id="msg" role="alert"></p>
+
+<section id="login">
+  <h1>授業にログイン</h1>
+  <form id="loginForm">
+    <label>学校番号<input name="school" required></label>
+    <label>アカウントID<input name="account" required autocomplete="username"></label>
+    <label>パスワード(初回登録の生徒は空欄)<input name="password" type="password" autocomplete="current-password"></label>
+    <button>ログインする</button>
+  </form>
+  <button type="button" class="sub" id="adminBtn">管理者登録ページ</button>
+</section>
+
+<section id="register" hidden>
+  <h1>教員アカウント登録</h1>
+  <form id="regForm">
+    <label>学校番号<input name="school" required></label>
+    <label>教員用アカウントID(半角英数字 _ -)<input name="account" required></label>
+    <label>パスワード(8文字以上)<input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+    <label>パスワード確認<input name="confirm" type="password" required autocomplete="new-password"></label>
+    <label>学校の教員登録コード<input name="regCode" type="password" required></label>
+    <button>登録する</button>
+    <button type="button" class="sub" data-back>ログイン画面に戻る</button>
+  </form>
+</section>
+
+<div id="admin" hidden>
+<h1>管理者登録</h1>
+<section id="adminGate">
+  <form id="gateForm">
+    <label>管理者キー<input id="adminKey" type="password" required autocomplete="off"></label>
+    <button>確認する</button>
+  </form>
+</section>
+<div id="adminBody" hidden>
+
+<section>
+  <h2>学校の登録・変更</h2>
+  <form class="adminForm" data-action="adminSchool">
+    <label>学校番号(新規は空欄。6桁で自動作成)<input name="school" inputmode="numeric"></label>
+    <label>学校名<input name="name" required></label>
+    <label>教員登録コード(8文字以上。変更しないときは空欄)<input name="regCode" type="password" autocomplete="new-password"></label>
+    <label>状態<select name="state"><option>有効</option><option>無効</option></select></label>
+    <button>学校を保存する</button>
+  </form>
+</section>
+
+<section>
+  <h2>生徒の登録・変更</h2>
+  <form class="adminForm" data-action="adminStudents">
+    <label>学校番号<input name="school" required></label>
+    <label>生徒(1行に1人、最大40人)<br>「アカウントID」または「アカウントID,パスワード」
+      <textarea name="list" rows="6" required placeholder="s001,pass1234&#10;s002"></textarea></label>
+    <label>状態<select name="state"><option>有効</option><option>無効</option></select></label>
+    <button>生徒を保存する</button>
+  </form>
+</section>
+</div>
+<a href="#">ログイン画面に戻る</a>
+</div>
+
+<section id="sreg" hidden>
+  <h1>生徒の初回登録</h1>
+  <form id="sregForm">
+    <label>登録コード(先生から受け取ってください)<input name="code" required autocomplete="off"></label>
+    <label>パスワード(8文字以上)<input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+    <label>パスワード確認<input name="confirm" type="password" required autocomplete="new-password"></label>
+    <button>登録する</button>
+    <button type="button" class="sub" data-back>ログイン画面に戻る</button>
+  </form>
+</section>
+
+<section id="join" hidden>
+  <span class="role">生徒</span>
+  <h1>授業に参加</h1>
+  <form id="joinForm">
+    <label>授業ID<input name="classId" required></label>
+    <button>参加する</button>
+  </form>
+</section>
+
+<section id="teacher" hidden>
+  <span class="role">教員</span>
+  <h1>授業の管理</h1>
+  <form id="startForm">
+    <label>授業ID<input name="classId" required></label>
+    <button>授業を開始する</button>
+  </form>
+  
+</section>
+
+<section id="waiting" hidden>
+  <span class="role">生徒</span>
+  <h1>教員が授業を開始するまでお待ちください</h1>
+  <p>授業ID: <b id="waitId"></b></p>
+  <p id="checked" aria-live="polite">状態を確認しています</p>
+  <button class="sub" data-logout>待つのをやめる</button>
+</section>
+
+<div id="room" hidden>
+  <section class="board">
+    <div id="roomRole"></div>
+    <div>授業ID</div>
+    <div class="code" id="roomId"></div>
+    <div>授業中</div>
+  </section>
+  <section id="liveArea">
+    <p id="liveState">接続しています</p>
+    <div id="gate" hidden>
+      <p><b>画面を共有すると授業に参加できます。</b></p>
+      <button id="shareBtn">画面を共有する</button>
+    </div>
+    <div id="live" hidden>
+      <div class="stage">
+      <div id="grid"></div>
+      <video id="mainVideo" autoplay playsinline muted></video>
+            <h2>ホワイトボード</h2>
+      <canvas id="board" width="800" height="450"></canvas>
+      <div class="tools">
+        <input type="color" id="color" value="#111111" aria-label="色">
+        <input type="range" id="size" min="2" max="30" value="4" aria-label="太さ">
+        <button id="eraser" class="sub">消しゴム</button>
+        <button id="saveImg" class="sub">画像を保存</button>
+        <button id="clearBtn" class="sub">全消去</button>
+        <button id="lockBtn" class="sub">生徒の描画を禁止</button>
+      </div>
+      </div>
+      <div class="side">
+      <button id="micBtn">マイクをONにする</button>
+      <button id="tShareBtn" class="sub">自分の画面を配信する</button>
+      <h2>チャット</h2>
+      <div id="log"></div>
+      <form id="chatForm"><input id="chatText" maxlength="200" required aria-label="メッセージ"><button>送信</button></form>
+      </div>
+    </div>
+  </section>
+  <button class="danger" id="endBtn">授業を終了する</button>
+  <button class="sub" id="leaveBtn">退出する</button>
+</div>
+</main>
+<main class="wide" id="panels">
+<div id="p-timetable" hidden>
+  <section class="t-only"><form id="ttForm">
+    <label>クラス(生徒IDの最初の4桁)<input name="className" minlength="4" maxlength="4" required></label>
+    <button>時間割を表示</button>
+  </form></section>
+  <section><h2 id="ttTitle">時間割</h2><div class="scroll"><table id="ttTable"></table></div>
+    <button id="ttSave" class="t-only" hidden>保存する</button></section>
+</div>
+<div id="p-submission" hidden>
+  <section class="t-only"><h2>課題を追加</h2><form id="taskForm">
+    <label>課題名<input name="title" maxlength="80" required></label>
+    <label>提出期限<input name="due" type="date" required></label>
+    <button>追加する</button>
+  </form><label>確認する課題<select id="sbTask"></select></label></section>
+  <section><h2>提出状況</h2><div class="scroll"><table id="sbTable"></table></div>
+    <button id="sbReload" class="sub">最新の情報に更新</button></section>
+</div>
+<div id="p-search" hidden>
+  <section><form id="srForm">
+    <label>生徒IDの最初の4桁<input name="prefix" minlength="4" maxlength="4" required></label>
+    <button>検索する</button>
+  </form></section>
+  <div id="srResult"></div>
+</div>
+</main>
+<footer>画面の共有は授業中のみ行われます。共有する画面に個人情報が映らないようご注意ください。</footer>
+
+<script>
+// ★GASのWebアプリURL(末尾が /exec)に書き換えてください
+const GAS_URL = 'https://script.google.com/macros/s/ここにデプロイID/exec';
+
+const $ = s => document.querySelector(s);
+let session = JSON.parse(sessionStorage.getItem('session') || 'null');
+let timer = null;
+
+function message(text = '', ok = false) {
+  $('#msg').textContent = text;
+  $('#msg').className = ok ? 'ok' : '';
+}
+
+async function api(action, data = {}) {
+  let json;
+  try {
+    // Content-Typeを指定しない(GASでCORSエラーを避けるため)
+    const res = await fetch(GAS_URL, { method: 'POST',
+      body: JSON.stringify({ action, token: session?.token, ...data }) });
+    json = await res.json();
+  } catch {
+    throw new Error('サーバーに接続できません。通信状態とGASのURL・公開設定を確認してください。');
+  }
+  if (!json.ok) {
+    if (json.error.includes('ログインし直して')) reset();
+    throw new Error(json.error);
+  }
+  return json;
+}
+
+function show(id) {
+  ['login','register','sreg','join','admin','teacher','waiting','room'].forEach(x => $('#' + x).hidden = x !== id);
+  $('main').className = id === 'room' ? 'wide' : '';
+  $('#tabs').hidden = !session;
+  if (id === 'login') openTab('class');
+}
+
+function save() { sessionStorage.setItem('session', JSON.stringify(session)); }
+
+function reset() {
+  clearTimeout(timer);
+  session = null;
+  sessionStorage.removeItem('session');
+  show('login');
+}
+
+function enterRoom() {
+  save();
+  $('#roomId').textContent = session.classId;
+  const teacher = session.role === 'teacher';
+  $('#roomRole').textContent = teacher ? '教員画面' : '生徒画面';
+  $('#endBtn').hidden = !teacher;
+  $('#leaveBtn').hidden = teacher;
+  show('room');
+  if (!teacher) poll();
+}
+
+function wait() {
+  save();
+  $('#waitId').textContent = session.classId;
+  show('waiting');
+  poll();
+}
+
+// 生徒: 5秒ごとに授業の状態を確認
+function poll() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const current = session;
+    if (!current) return;
+    try {
+      const { status } = await api('status');
+      if (session !== current) return;
+      message();
+      $('#checked').textContent = '最終確認 ' + new Date().toLocaleTimeString('ja-JP');
+      if (status === '終了') { backHome(); return message('この授業は終了しました。'); }
+      if (status === '開始' && !$('#waiting').hidden) {
+        await api('join');
+        if (session === current) return enterRoom();
+      }
+    } catch (e) { if (session) message(e.message); }
+    if (session === current) poll();
+  }, 5000);
+}
+
+// 送信中はボタンを無効化
+function onSubmit(id, fn) {
+  $(id).addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target, btn = form.querySelector('button');
+    btn.disabled = true;
+    message('送信中です', true);
+    try { message(); await fn(Object.fromEntries(new FormData(form)), form); }
+    catch (err) { message(err.message); }
+    finally { btn.disabled = false; }
+  });
+}
+
+let pending = null; // 初回登録中の生徒
+onSubmit('#loginForm', async (d, form) => {
+  session = null;
+  const r = await api('portalLogin', d);
+  form.reset();
+  if (r.needRegister) {
+    pending = { school: d.school, account: d.account };
+    return show('sreg');
+  }
+  session = { token: r.token, role: r.role, account: r.account, classId: '' };
+  save();
+  openHome();
+});
+onSubmit('#sregForm', async (d, form) => {
+  await api('subRegister', { ...pending, ...d });
+  form.reset();
+  show('login');
+  message('登録しました。パスワードを入力してログインしてください。', true);
+});
+onSubmit('#joinForm', async d => {
+  const r = await api('setClass', d);
+  session.classId = d.classId.trim();
+  if (r.status === '開始') { await api('join'); enterRoom(); } else wait();
+});
+
+// 教員と生徒で最初の画面と使える機能を分ける
+function openHome() {
+  const teacher = session.role === 'teacher';
+  $('#searchTab').hidden = !teacher;
+  openTab('class');
+  show(teacher ? 'teacher' : 'join');
+}
+function backHome() {
+  clearTimeout(timer);
+  stopLive();
+  openHome();
+}
+function openTab(tab) {
+  $('main').hidden = tab !== 'class';
+  ['timetable', 'submission', 'search'].forEach(n => $('#p-' + n).hidden = n !== tab);
+  document.querySelectorAll('[data-tab]').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === tab));
+  features.open(tab);
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openTab(b.dataset.tab));
+$('#logoutBtn').onclick = async () => {
+  try { await api('portalLogout'); reset(); message('ログアウトしました。', true); }
+  catch (e) { message(e.message); }
+};
+
+onSubmit('#regForm', async (d, form) => {
+  if (d.password !== d.confirm) throw new Error('パスワードと確認用が一致しません。');
+  await api('register', d);
+  form.reset();
+  show('login');
+  message('教員アカウントを登録しました。ログインしてください。', true);
+});
+
+onSubmit('#startForm', async d => {
+  const r = await api('start', d);
+  session.classId = r.classId;
+  enterRoom();
+});
+
+async function run(action) {
+  try {
+    await api(action === 'end' ? 'end' : 'disconnect'); // 退出してもログインは続ける
+    backHome();
+    message(action === 'end' ? '授業を終了しました。' : '退出しました。', true);
+  } catch (e) { message(e.message); }
+}
+$('#endBtn').onclick = () => run('end');
+$('#leaveBtn').onclick = () => run('leave');
+document.querySelectorAll('[data-logout]').forEach(b => b.onclick = backHome);
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { message(); show('login'); });
+
+// ページを閉じたときに退出日時を記録
+addEventListener('pagehide', () => {
+  if (session && !$('#room').hidden && session.role === 'student')
+    navigator.sendBeacon(GAS_URL, JSON.stringify({ action: 'disconnect', token: session.token }));
+});
+
+// Ctrl+Alt+1→9 の順で教員登録画面へ(ログイン画面のみ)
+let next = 1;
+addEventListener('keydown', e => {
+  const m = e.code.match(/^(?:Digit|Numpad)(\d)$/);
+  if (['Control','Alt','AltGraph'].includes(e.key) || e.repeat || $('#login').hidden) return;
+  if (!e.ctrlKey || !e.altKey || !m) { next = 1; return; }
+  e.preventDefault();
+  const n = Number(m[1]);
+  next = n === next ? next + 1 : (n === 1 ? 2 : 1);
+  if (next === 10) { next = 1; message(); show('register'); }
+});
+
+// 管理者登録画面(URLの末尾に #admin を付けて開く)
+document.querySelectorAll('.adminForm').forEach((form, i) => {
+  form.id = 'adminForm' + i;
+  onSubmit('#' + form.id, async d => {
+    const adminKey = $('#adminKey').value;
+    if (!adminKey) throw new Error('管理者キーを入力してください。');
+    const r = await api(form.dataset.action, { ...d, adminKey });
+    form.reset();
+    if (r.school) document.querySelector('[data-action="adminStudents"] [name="school"]').value = r.school;
+    message(r.message, true);
+  });
+});
+function route() {
+  if (session) return;
+  $('#adminKey').value = '';
+  $('#adminGate').hidden = false;
+  $('#adminBody').hidden = true;
+  message();
+  show(location.hash === '#admin' ? 'admin' : 'login');
+}
+addEventListener('hashchange', route);
+$('#adminBtn').onclick = () => { location.hash = 'admin'; };
+onSubmit('#gateForm', async () => {
+  await api('adminCheck', { adminKey: $('#adminKey').value });
+  $('#adminGate').hidden = true;
+  $('#adminBody').hidden = false;
+});
+
+// 再読み込みしたときはホーム画面に戻す(全スクリプト読み込み後)
+addEventListener('DOMContentLoaded', () => { if (session) openHome(); });
+</script>
+<script>
+// ===== 時間割・提出物・参加状況 =====
+const features = (() => {
+  let ttClass = '', sb = null;
+  const teacher = () => session?.role === 'teacher';
+  const el = (tag, text, parent) => {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    parent?.append(e);
+    return e;
+  };
+  const act = async (button, fn) => {
+    button.disabled = true;
+    message();
+    try { await fn(); } catch (e) { message(e.message); } finally { button.disabled = false; }
+  };
+  const button = (text, parent, fn) => {
+    const b = el('button', text, parent);
+    b.onclick = () => act(b, fn);
+  };
+  const row = (table, cells, tag = 'td') => {
+    const tr = table.insertRow();
+    cells.forEach(c => {
+      const cell = el(tag, undefined, tr);
+      if (c instanceof Node) cell.append(c); else cell.textContent = c;
+    });
+  };
+
+  async function loadTimetable(name) {
+    const r = await api('ttGet', { className: name });
+    ttClass = r.className;
+    $('#ttTitle').textContent = ttClass + ' の時間割';
+    const table = $('#ttTable');
+    table.textContent = '';
+    row(table, ['時限', '月', '火', '水', '木', '金'], 'th');
+    for (let p = 0; p < 6; p++) {
+      row(table, [(p + 1) + '限', ...r.table.map((day, n) => {
+        if (!teacher()) return day[p] || '-';
+        const input = el('input');
+        input.value = day[p];
+        input.maxLength = 30;
+        input.dataset.day = n;
+        input.setAttribute('aria-label', '月火水木金'[n] + '曜' + (p + 1) + '限');
+        return input;
+      })]);
+    }
+    const today = new Date().getDay(); // 月曜は1
+    if (today >= 1 && today <= 5) [...table.rows].forEach(tr => tr.cells[today].classList.add('today'));
+    $('#ttSave').hidden = !teacher();
+  }
+
+  async function loadSubmission() {
+    sb = await api('subData');
+    const select = $('#sbTask'), selected = select.value;
+    select.textContent = '';
+    sb.tasks.forEach(t => select.add(new Option(t.name + '(期限 ' + t.due + ')', t.id)));
+    if (sb.tasks.some(t => t.id === selected)) select.value = selected;
+    drawSubmission();
+  }
+  function status(record) {
+    const span = el('span', record?.status || '未提出');
+    span.className = record?.status === '提出済み' ? 'done' : 'todo';
+    return span;
+  }
+  function drawSubmission() {
+    const table = $('#sbTable');
+    table.textContent = '';
+    if (!teacher()) {
+      row(table, ['課題名', '提出期限', '状況', '更新日時'], 'th');
+      sb.tasks.forEach(t => {
+        const r = sb.records.find(r => r.task === t.id);
+        row(table, [t.name, t.due, status(r), r?.updated || '-']);
+      });
+      return;
+    }
+    const task = $('#sbTask').value;
+    row(table, ['生徒ID', '状況', '操作'], 'th');
+    sb.students.forEach(s => {
+      const r = sb.records.find(r => r.task === task && r.student === s.id);
+      const ops = el('span');
+      if (task) {
+        const next = r?.status === '提出済み' ? '未提出' : '提出済み';
+        button(next + 'にする', ops, async () => {
+          await api('subMark', { task, student: s.id, status: next });
+          await loadSubmission();
+        });
+      }
+      if (!s.registered) button('登録コード発行', ops, async () => {
+        const { code } = await api('subCode', { student: s.id });
+        message(s.id + ' の登録コード: ' + code + '(6時間有効・本人だけに伝えてください)', true);
+        scrollTo(0, 0);
+      });
+      row(table, [s.id, task ? status(r) : '-', ops]);
+    });
+  }
+
+  onSubmit('#ttForm', d => loadTimetable(d.className.trim()));
+  onSubmit('#taskForm', async (d, form) => {
+    await api('subAddTask', d);
+    form.reset();
+    await loadSubmission();
+    message('課題を追加しました。', true);
+  });
+  onSubmit('#srForm', async d => {
+    const box = $('#srResult');
+    box.textContent = '';
+    const { students } = await api('portalSearch', d);
+    message(students.length ? students.length + '人が見つかりました。' : '該当する生徒はいません。', true);
+    students.forEach(s => {
+      const card = el('section', undefined, box);
+      el('h2', s.id, card);
+      el('p', '参加 ' + s.joins + '回 / 退出 ' + s.leaves + '回 / アカウント ' + s.state, card);
+      if (!s.history.length) return;
+      const details = el('details', undefined, card);
+      el('summary', '参加の記録を見る', details);
+      const wrap = el('div', undefined, details);
+      wrap.className = 'scroll';
+      const table = el('table', undefined, wrap);
+      row(table, ['授業ID', '参加日時', '退出日時', '状態'], 'th');
+      s.history.forEach(h => row(table, [h.classId, h.join, h.leave || '-', h.state]));
+    });
+  });
+  $('#sbTask').onchange = drawSubmission;
+  $('#sbReload').onclick = e => act(e.target, loadSubmission);
+  $('#ttSave').onclick = e => act(e.target, async () => {
+    const table = [0, 1, 2, 3, 4].map(n =>
+      [...document.querySelectorAll('input[data-day="' + n + '"]')].map(i => i.value));
+    await api('ttSave', { className: ttClass, table });
+    message(ttClass + ' の時間割を保存しました。', true);
+  });
+
+  return {
+    open(tab) {
+      if (!session) { // ログアウト後は表示内容を消す
+        ['#ttTable', '#sbTable', '#srResult', '#sbTask'].forEach(x => $(x).textContent = '');
+        ['#ttForm', '#taskForm', '#srForm'].forEach(x => $(x).reset());
+        sb = null;
+        return;
+      }
+      document.querySelectorAll('.t-only').forEach(e => { if (e.id !== 'ttSave') e.hidden = !teacher(); });
+      message();
+      if (tab === 'timetable' && !teacher()) loadTimetable('').catch(e => message(e.message));
+      if (tab === 'submission') loadSubmission().catch(e => message(e.message));
+    }
+  };
+})();
+route();
+</script>
+<script>
+// GASを数秒ごとに呼び出して、端末どうしの接続を仲介する
+class GasSocket {
+  constructor() {
+    this.readyState = 1;
+    this.queue = [];
+    this.cid = Date.now() + '-' + Math.random();
+    this.token = session.token;
+    this.first = true;
+    setTimeout(() => this.loop());
+  }
+  send(text) {
+    const m = JSON.parse(text);
+    if (m.type !== 'join') this.queue.push(m);
+  }
+  async loop() {
+    while (this.readyState === 1) {
+      const out = this.queue.splice(0, 100);
+      try {
+        const r = await api('sync', { cid: this.cid, first: this.first, out });
+        if (this.readyState !== 1) return;
+        this.first = false;
+        if (r.close) {
+          if (r.reason) this.onmessage({ data: JSON.stringify({ type: 'error', text: r.reason }) });
+          this.readyState = 3;
+          return this.onclose({ code: r.close });
+        }
+        r.messages.forEach(m => this.onmessage({ data: JSON.stringify(m) }));
+      } catch (e) {
+        if (this.readyState !== 1) return;
+        this.queue.unshift(...out); // 送れなかった分は次に送り直す
+        $('#liveState').textContent = '再接続しています: ' + e.message;
+      }
+      await new Promise(r => setTimeout(r, this.queue.length ? 500 : 2000));
+    }
+  }
+  close() {
+    if (this.readyState !== 1) return;
+    this.readyState = 3;
+    navigator.sendBeacon(GAS_URL, JSON.stringify({ action: 'sync', token: this.token, cid: this.cid, bye: true }));
+  }
+}
+
+let ws, ice, micTrack, screenTrack, teacherPc, teacherHere = false, privateId = null, locked = false, erasing = false;
+let sharedId = null; // 全員に共有中の生徒ID
+const peers = new Map(); // 教員側: 生徒ID → 接続と表示
+const isTeacher = () => session?.role === 'teacher';
+const send = o => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
+const ctx = $('#board').getContext('2d');
+ctx.lineCap = 'round';
+
+const enterBase = enterRoom, resetBase = reset;
+enterRoom = () => { enterBase(); startLive(); };
+reset = () => { stopLive(); resetBase(); };
+
+function startLive() {
+  if (ws) return;
+  const t = isTeacher();
+  $('#gate').hidden = t || !!screenTrack;
+  $('#live').hidden = !t && !screenTrack;
+  $('#mainVideo').hidden = t;
+  ['#tShareBtn','#clearBtn','#lockBtn','#grid'].forEach(x => $(x).hidden = !t);
+  connect();
+}
+
+function connect() {
+  const sock = ws = new GasSocket();
+  sock.onopen = () => send({ type: 'join', token: session.token });
+  sock.onmessage = e => handle(JSON.parse(e.data)).catch(err => message(err.message));
+  sock.onclose = e => {
+    if (ws !== sock) return;
+    closePeers();
+    if (e.code === 4001) { run('leave'); return; }
+    if (e.code === 4000) { $('#liveState').textContent = '同じアカウントIDが別の端末で参加したため、この端末の接続を終了しました。'; return; }
+    if (e.code === 4002) return; // 理由はメッセージ欄に表示済み
+    $('#liveState').textContent = '接続が切れました。再接続しています';
+    setTimeout(() => { if (ws === sock) connect(); }, 3000);
+  };
+}
+
+function closePeers() {
+  peers.forEach(p => p.pc?.close());
+  peers.clear();
+  sharedId = null;
+  $('#grid').textContent = '';
+  teacherPc?.close();
+  teacherPc = null;
+  privateId = null;
+}
+
+function stopLive() {
+  const old = ws;
+  ws = null;
+  old?.close();
+  closePeers();
+  micTrack?.stop(); screenTrack?.stop();
+  micTrack = screenTrack = null;
+  $('#mainVideo').srcObject = null;
+  $('#log').textContent = '';
+  ctx.clearRect(0, 0, 800, 450);
+  $('#micBtn').textContent = 'マイクをONにする';
+}
+
+function newPc(to) {
+  const pc = new RTCPeerConnection({ iceServers: ice });
+  pc.onicecandidate = e => e.candidate && send({ type: 'signal', to, candidate: e.candidate });
+  return pc;
+}
+
+// 生徒 → 教員へ接続を申し込む
+async function offer() {
+  if (!teacherHere || !screenTrack) return;
+  teacherPc?.close();
+  const pc = teacherPc = newPc();
+  const stream = new MediaStream();
+  pc.ontrack = e => {
+    stream.addTrack(e.track);
+    const v = $('#mainVideo');
+    v.muted = false; v.srcObject = stream;
+    v.play().catch(() => {
+      v.muted = true; v.play();
+      message('画面をクリックすると音声が出ます。', true);
+      v.onclick = () => { v.muted = false; message(); v.play(); };
+    });
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed') offer();
+    else $('#liveState').textContent = '通信状態: ' + pc.connectionState;
+  };
+  pc.addTransceiver(micTrack || 'audio', { direction: 'sendrecv' });
+  pc.addTransceiver(screenTrack, { direction: 'sendonly' });
+  pc.addTransceiver('video', { direction: 'recvonly' });
+  await pc.setLocalDescription();
+  send({ type: 'signal', sdp: pc.localDescription });
+  send({ type: 'share', kind: kind() });
+}
+
+const kind = () => ({ monitor: '全画面共有中', window: 'ウェブ画面共有中', browser: 'ウェブ画面共有中' })
+  [screenTrack?.getSettings().displaySurface] || (screenTrack ? '共有中(種類不明)' : '停止中・再共有待ち');
+
+function tile(id) {
+  if (peers.has(id)) return peers.get(id);
+  const box = document.createElement('div');
+  const label = document.createElement('b');
+  const state = document.createElement('div');
+  const video = document.createElement('video');
+  label.textContent = id; state.textContent = '再共有待ち';
+  video.autoplay = video.playsInline = true;
+  video.onclick = () => video.requestFullscreen?.();
+  const button = (text, fn) => {
+    const b = document.createElement('button');
+    b.className = 'sub'; b.textContent = text; b.onclick = fn;
+    return b;
+  };
+  box.append(label, state, video,
+    button('拡大表示', () => video.requestFullscreen ? video.requestFullscreen() : video.webkitEnterFullscreen?.()),
+    button('メインに固定', () => { $('#mainVideo').hidden = false; $('#mainVideo').srcObject = video.srcObject; }),
+    button('全員に共有/停止', () => {
+      if (sharedId === id) return shareToAll(null);
+      if (!video.srcObject?.getVideoTracks().length) return message('この生徒の画面はまだ届いていません。');
+      if (confirm(id + ' の画面を全生徒に見せますか?')) shareToAll(id);
+    }),
+    button('個別通話の開始/終了', () => talk(privateId === id ? null : id)),
+    button('退出させる', () => confirm(id + ' を退出させますか?') && send({ type: 'kick', to: id })));
+  $('#grid').append(box);
+  const p = { box, state, video, pc: null };
+  peers.set(id, p);
+  return p;
+}
+
+// 生徒の画面を教員のパソコン経由で全員に配信する
+function sharedTrack() {
+  if (!sharedId) return screenTrack; // 共有中は本人を含む全生徒に送る
+  return peers.get(sharedId)?.video.srcObject?.getVideoTracks()[0] || null;
+}
+function refreshShared() {
+  peers.forEach((p, id) => p.pc?.getTransceivers()[2]?.sender.replaceTrack(sharedTrack()));
+}
+function shareToAll(id) {
+  sharedId = id;
+  refreshShared();
+  if (id) {
+    $('#mainVideo').hidden = false;
+    $('#mainVideo').srcObject = peers.get(id).video.srcObject;
+  }
+  send({ type: 'chat', text: id ? id + ' の画面を全員に表示しています。' : '生徒の画面の共有を終了しました。' });
+}
+
+// 個別通話: 教員の声は相手だけに送り、他の生徒の声は消す
+function talk(id) {
+  if (privateId) send({ type: 'private', to: privateId, on: false });
+  privateId = id;
+  if (id) send({ type: 'private', to: id, on: true });
+  peers.forEach((p, key) => {
+    p.pc?.getTransceivers()[0].sender.replaceTrack(!id || key === id ? micTrack : null);
+    p.video.muted = !!id && key !== id;
+  });
+  $('#liveState').textContent = id ? id + ' と個別通話中' : '通常の授業';
+}
+
+async function handle(m) {
+  if (m.type === 'error') {
+    $('#liveState').textContent = '参加できません: ' + m.text;
+  } else if (m.type === 'joined') {
+    ice = m.ice; teacherHere = m.teacher; setLock(m.locked);
+    ctx.clearRect(0, 0, 800, 450); m.history.forEach(draw);
+    $('#liveState').textContent = '接続しました';
+    if (!isTeacher()) offer();
+  } else if (m.type === 'teacher') {
+    teacherHere = m.on;
+    if (m.on) offer(); else { teacherPc?.close(); teacherPc = null; }
+  } else if (m.type === 'peer') {
+    if (m.on) tile(m.id);
+    else { if (sharedId === m.id) shareToAll(null); const p = peers.get(m.id); p?.pc?.close(); p?.box.remove(); peers.delete(m.id); if (privateId === m.id) talk(null); }
+  } else if (m.type === 'share') {
+    const t = tile(m.from);
+    t.state.textContent = m.kind;
+    t.box.classList.toggle('stopped', m.kind.includes('停止'));
+    if (sharedId === m.from && m.kind.includes('停止')) shareToAll(null);
+  } else if (m.type === 'signal') {
+    await signal(m);
+  } else if (m.type === 'chat') {
+    const line = document.createElement('div');
+    line.textContent = m.from + ': ' + m.text;
+    $('#log').append(line); line.scrollIntoView({ block: 'nearest' });
+  } else if (m.type === 'draw') draw(m.line);
+  else if (m.type === 'clear') ctx.clearRect(0, 0, 800, 450);
+  else if (m.type === 'lock') setLock(m.on);
+  else if (m.type === 'private') message(m.on ? '先生との個別通話が始まりました。' : '個別通話が終わりました。', true);
+}
+
+async function signal(m) {
+  const p = isTeacher() ? tile(m.from) : null;
+  if (m.sdp?.type === 'offer') {
+    p.pc?.close();
+    const pc = p.pc = newPc(m.from);
+    const stream = new MediaStream();
+    pc.ontrack = e => { stream.addTrack(e.track); p.video.srcObject = stream; if (sharedId === m.from) refreshShared(); p.video.play().catch(() => { p.video.muted = true; p.video.play(); }); };
+    await pc.setRemoteDescription(m.sdp);
+    const [audio, , out] = pc.getTransceivers();
+    audio.direction = 'sendrecv'; out.direction = 'sendonly';
+    await audio.sender.replaceTrack(!privateId || privateId === m.from ? micTrack : null);
+    await out.sender.replaceTrack(sharedTrack());
+    p.video.muted = !!privateId && privateId !== m.from;
+    await pc.setLocalDescription();
+    send({ type: 'signal', to: m.from, sdp: pc.localDescription });
+  } else {
+    const pc = isTeacher() ? p.pc : teacherPc;
+    if (m.sdp) await pc?.setRemoteDescription(m.sdp);
+    else await pc?.addIceCandidate(m.candidate).catch(() => {});
+  }
+}
+
+async function getScreen() {
+  if (!navigator.mediaDevices?.getDisplayMedia) throw new Error('この端末やブラウザは画面共有に対応していません。パソコンかChromebookを使ってください。');
+  return (await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 } })).getVideoTracks()[0];
+}
+
+$('#shareBtn').onclick = async () => {
+  try {
+    screenTrack = await getScreen();
+    screenTrack.onended = () => {
+      screenTrack = null;
+      $('#gate').hidden = false; $('#live').hidden = true;
+      send({ type: 'share', kind: kind() });
+      teacherPc?.close(); teacherPc = null;
+    };
+    $('#gate').hidden = true; $('#live').hidden = false; message();
+    offer();
+  } catch (e) { message('画面を共有できませんでした。' + e.message); }
+};
+
+$('#tShareBtn').onclick = async () => {
+  try {
+    screenTrack = await getScreen();
+    sharedId = null; // 教員の画面配信を優先する
+    screenTrack.onended = () => { screenTrack = null; refreshShared(); };
+    refreshShared();
+    $('#mainVideo').hidden = false;
+    $('#mainVideo').srcObject = new MediaStream([screenTrack]);
+  } catch (e) { message(e.message); }
+};
+
+$('#micBtn').onclick = async () => {
+  try {
+    if (!micTrack) {
+      micTrack = (await navigator.mediaDevices.getUserMedia({ audio: true })).getAudioTracks()[0];
+      if (teacherPc) teacherPc.getTransceivers()[0].sender.replaceTrack(micTrack);
+      peers.forEach((p, id) => (!privateId || id === privateId) && p.pc?.getTransceivers()[0].sender.replaceTrack(micTrack));
+    } else micTrack.enabled = !micTrack.enabled;
+    $('#micBtn').textContent = micTrack.enabled ? 'マイクをOFFにする' : 'マイクをONにする';
+  } catch { message('マイクを使えません。ブラウザの許可を確認してください。'); }
+};
+
+// ホワイトボード
+function draw(l) {
+  ctx.globalCompositeOperation = l.erase ? 'destination-out' : 'source-over';
+  ctx.strokeStyle = l.color; ctx.lineWidth = l.size;
+  ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
+}
+function setLock(on) {
+  locked = on;
+  $('#lockBtn').textContent = on ? '生徒の描画を許可' : '生徒の描画を禁止';
+}
+let last = null;
+const point = e => {
+  const r = $('#board').getBoundingClientRect();
+  return [(e.clientX - r.left) * 800 / r.width, (e.clientY - r.top) * 450 / r.height];
+};
+$('#board').onpointerdown = e => { last = point(e); $('#board').setPointerCapture(e.pointerId); };
+$('#board').onpointerup = $('#board').onpointercancel = () => { last = null; };
+$('#board').onpointermove = e => {
+  if (!last || (locked && !isTeacher())) return;
+  const [x2, y2] = point(e);
+  const line = { x1: last[0], y1: last[1], x2, y2, color: $('#color').value, size: +$('#size').value, erase: erasing };
+  draw(line); send({ type: 'draw', line });
+  last = [x2, y2];
+};
+$('#eraser').onclick = () => { erasing = !erasing; $('#eraser').textContent = erasing ? 'ペンに戻す' : '消しゴム'; };
+$('#clearBtn').onclick = () => confirm('全部消しますか?') && send({ type: 'clear' });
+$('#lockBtn').onclick = () => send({ type: 'lock', on: !locked });
+$('#saveImg').onclick = () => {
+  const a = document.createElement('a');
+  a.href = $('#board').toDataURL(); a.download = 'whiteboard.png'; a.click();
+};
+$('#chatForm').onsubmit = e => {
+  e.preventDefault();
+  send({ type: 'chat', text: $('#chatText').value });
+  e.target.reset();
+};
+</script>
+</body>
+</html>
